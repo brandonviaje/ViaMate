@@ -32,6 +32,8 @@ The engine is live on **Lichess** as an automated bot:
 
 > This deployment validates engine correctness under real competitive conditions.
 
+Planning to add a NNUE for evaluation
+
 ---
 
 ## Built With
