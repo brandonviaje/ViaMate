@@ -320,10 +320,13 @@ int Quiescence(int alpha, int beta, int ply)
     GenerateLegalMoves(&list);
     int legalMoves = 0;
 
+    // no killer moves or TT move needed here
+    int scores[MAX_MOVES];
+    ScoreMoves(&list, scores, (Move){0}, (Move){0}, 0);
+
     for (int i = 0; i < list.count; i++)
     {
-        // no killer moves needed here
-        PickNextMove(&list, i, (Move){0}, (Move){0}, 0);
+        PickNextScoredMove(&list, scores, i);
         Move m = list.moves[i];
 
         // ignore quiet moves, only check captures and promotions (unless escaping check)
