@@ -17,6 +17,12 @@
 // Color & Move Types
 #define MAX_MOVES 256
 #define MAX_PLY 64
+#define MAX_GAME_PLY 2048 // game history + search plies
+
+// Scores 
+#define INF 32000
+#define MATE 31000
+#define MATE_BOUND (MATE - MAX_PLY) // scores beyond are mate scores
 #define FLAG_NONE 0
 #define FLAG_ENPASSANT 1
 #define FLAG_CASTLE_KINGSIDE 2
@@ -87,6 +93,10 @@ extern int castlePerm;
 extern unsigned char castle;
 extern int halfmove;
 extern int fullmove;
+
+// Position history for repetition detection
+extern U64 history[MAX_GAME_PLY];
+extern int histPly;
 
 // Bitboards
 extern U64 bitboards[12];

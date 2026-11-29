@@ -11,22 +11,20 @@
 #include "Utils.h"
 #include <math.h> 
 
-#define INF 50000
-#define MATE 49000
-
 typedef struct
 {
     long nodes;
-    int startTime;
-    int stopTime;
+    long long startTime;
+    long long stopTime;
     int depth;
     int stopped;
 } S_SEARCHINFO;
 
 extern S_SEARCHINFO info;
-int GetTimeMs();
+long long GetTimeMs();
 void CheckTime();
 void ClearSearch();
+int IsRepetition();
 int AlphaBeta(int alpha, int beta, int depth, int ply);
 void SearchPosition(int maxDepth, int timeAllocatedMs);
 int Quiescence(int alpha, int beta, int ply);
