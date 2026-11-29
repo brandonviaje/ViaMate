@@ -41,7 +41,7 @@ int ScoreMove(Move m, Move k1, Move k2, int ttMove)
     }
 
     // promotions
-    if (m.flags & FLAG_PROMOTION)
+    if (m.flags == FLAG_PROMOTION)
         return 9000;
 
     // killer moves

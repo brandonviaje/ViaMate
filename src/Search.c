@@ -252,7 +252,7 @@ void SearchPosition(int maxDepth, int timeAllocatedMs)
         char r2 = '1' + (bestMove.to / 8);
         printf(" %c%c%c%c", f1, r1, f2, r2);
 
-        if (bestMove.flags & FLAG_PROMOTION)
+        if (bestMove.flags == FLAG_PROMOTION)
             printf("%c", GetPromotionChar(bestMove.promotion));
 
         printf("\n");
@@ -265,7 +265,7 @@ void SearchPosition(int maxDepth, int timeAllocatedMs)
     char r2 = '1' + (bestMove.to / 8);
     printf("bestmove %c%c%c%c", f1, r1, f2, r2);
 
-    if (bestMove.flags & FLAG_PROMOTION)
+    if (bestMove.flags == FLAG_PROMOTION)
         printf("%c", GetPromotionChar(bestMove.promotion));
 
     printf("\n");
@@ -303,7 +303,7 @@ int Quiescence(int alpha, int beta, int ply)
         Move m = list.moves[i];
 
         // ignore quiet moves, only check captures and promotions
-        if (m.captured == -1 && !(m.flags & FLAG_PROMOTION))
+        if (m.captured == -1 && m.flags != FLAG_PROMOTION)
             continue;
 
         MakeMove(&list.moves[i]);
