@@ -27,7 +27,7 @@ extern TranspositionTable TTable;
 // Functions
 void InitTT(int mbSize);
 void ClearTT();
-int ReadTT(U64 positionKey, int *move, int *score, int alpha, int beta, int depth);
-void WriteTT(U64 positionKey, int move, int score, int depth, int flag);
+int ReadTT(U64 positionKey, int *move, int *score, int alpha, int beta, int depth, int ply);
+void WriteTT(U64 positionKey, int move, int score, int depth, int flag, int ply);
 
 #endif

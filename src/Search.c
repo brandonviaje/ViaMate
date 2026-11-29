@@ -6,11 +6,11 @@ Move pvTable[MAX_PLY][MAX_PLY];
 int pvLength[MAX_PLY];
 
 // get time in milliseconds from linux
-int GetTimeMs()
+long long GetTimeMs()
 {
     struct timeval t;
     gettimeofday(&t, NULL);
-    return t.tv_sec * 1000 + t.tv_usec / 1000;
+    return (long long)t.tv_sec * 1000 + t.tv_usec / 1000;
 }
 
 // checks if we ran out of time check every 2048 nodes to not slow things down
@@ -33,6 +33,22 @@ void ClearSearch()
     memset(killerMoves, 0, sizeof(killerMoves));
 }
 
+// single repeat is scored as a draw inside the search (standard practice)
+int IsRepetition()
+{
+    int start = histPly - halfmove;
+    if (start < 0)
+        start = 0;
+
+    // same side to move only appears every 2 plies
+    for (int i = histPly - 2; i >= start; i -= 2)
+    {
+        if (history[i] == positionKey)
+            return 1;
+    }
+    return 0;
+}
+
 // alpha beta search algorithm
 int AlphaBeta(int alpha, int beta, int depth, int ply)
 {
@@ -48,12 +64,16 @@ int AlphaBeta(int alpha, int beta, int depth, int ply)
     if (info.stopped)
         return 0;
 
+    // draw by repetition or 50-move rule 
+    if (halfmove >= 100 || IsRepetition())
+        return 0;
+
     // check the transposition table if we've seen this exact position before, use that score
     int score = -INF;
     int ttMovePacked = 0;
     int ttScore = -INF;
 
-    if (ReadTT(positionKey, &ttMovePacked, &ttScore, alpha, beta, depth))
+    if (ReadTT(positionKey, &ttMovePacked, &ttScore, alpha, beta, depth, ply))
     {
         return ttScore;
     }
@@ -114,7 +134,7 @@ int AlphaBeta(int alpha, int beta, int depth, int ply)
 
             // save to transp table (lower bound)
             int packed = m.from | (m.to << 6);
-            WriteTT(positionKey, packed, beta, depth, TT_FLAG_BETA);
+            WriteTT(positionKey, packed, beta, depth, TT_FLAG_BETA, ply);
 
             return beta;
         }
@@ -141,11 +161,11 @@ int AlphaBeta(int alpha, int beta, int depth, int ply)
 
     if (alpha > alphaOrig)
     {
-        WriteTT(positionKey, packedBest, alpha, depth, TT_FLAG_EXACT);
+        WriteTT(positionKey, packedBest, alpha, depth, TT_FLAG_EXACT, ply);
     }
     else
     {
-        WriteTT(positionKey, packedBest, alpha, depth, TT_FLAG_ALPHA);
+        WriteTT(positionKey, packedBest, alpha, depth, TT_FLAG_ALPHA, ply);
     }
 
     return alpha;

@@ -38,7 +38,26 @@ void ClearTT()
 }
 
 // read tt
-int ReadTT(U64 positionKey, int *move, int *score, int alpha, int beta, int depth)
+// mate scores are stored relative to the node ("mate in N from here") then converts back relative t -root on read
+static int ScoreToTT(int score, int ply)
+{
+    if (score > MATE_BOUND)
+        return score + ply;
+    if (score < -MATE_BOUND)
+        return score - ply;
+    return score;
+}
+
+static int ScoreFromTT(int score, int ply)
+{
+    if (score > MATE_BOUND)
+        return score - ply;
+    if (score < -MATE_BOUND)
+        return score + ply;
+    return score;
+}
+
+int ReadTT(U64 positionKey, int *move, int *score, int alpha, int beta, int depth, int ply)
 {
     // map key to index
     int index = positionKey & (TTable.numEntries - 1);
@@ -51,7 +70,7 @@ int ReadTT(U64 positionKey, int *move, int *score, int alpha, int beta, int dept
         // ignore shallow results
         if (TTable.entries[index].depth >= depth)
         {
-            *score = TTable.entries[index].score;
+            *score = ScoreFromTT(TTable.entries[index].score, ply);
             int flag = TTable.entries[index].flags;
 
             if (flag == TT_FLAG_EXACT)
@@ -72,7 +91,7 @@ int ReadTT(U64 positionKey, int *move, int *score, int alpha, int beta, int dept
 }
 
 // store entry
-void WriteTT(U64 positionKey, int move, int score, int depth, int flag)
+void WriteTT(U64 positionKey, int move, int score, int depth, int flag, int ply)
 {
     int index = positionKey & (TTable.numEntries - 1);
 
@@ -81,9 +100,9 @@ void WriteTT(U64 positionKey, int move, int score, int depth, int flag)
         return; 
     }
 
-    // always replace scheme
+    // replace scheme
     TTable.entries[index].hashKey = positionKey;
-    TTable.entries[index].score = score;
+    TTable.entries[index].score = ScoreToTT(score, ply);
     TTable.entries[index].flags = flag;
     TTable.entries[index].depth = depth;
     TTable.entries[index].move = move;
