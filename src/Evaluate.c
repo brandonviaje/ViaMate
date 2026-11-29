@@ -12,16 +12,14 @@ int MaterialAndPosition(int phase)
     U64 bb;
     int sq;
 
-    // define base values based on phase
-    int KnightVal = 320 - ((phase > 0) ? ((16 - phase / 8) * 2) : 0);
+    // phase runs 24 (opening) -> 0 (bare kings); promotions can push it above 24
+    if (phase > 24)
+        phase = 24;
 
-    if (KnightVal > 320)
-        KnightVal = 320; // Clamp
-
-    if (KnightVal < 300)
-        KnightVal = 300;
-
-    int RookVal = 500 + (16 - phase / 8) * 2;
+    // knights lose value as the board opens up, rooks gain it:
+    // knight 320 (opening) -> 300 (endgame), rook 500 (opening) -> 530 (endgame)
+    int KnightVal = 300 + (20 * phase) / 24;
+    int RookVal = 530 - (30 * phase) / 24;
 
     //  WHITE PIECES
 

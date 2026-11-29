@@ -174,10 +174,23 @@ int ConnectedRooks(U64 rooks)
 }
 
 // check if queen is developed early
+// "early" = queen has left the back rank while 2+ minor pieces are still undeveloped
 int EarlyQueenDeveloped(int color)
 {
-    int sq = __builtin_ctzll(bitboards[color == WHITE ? Q : q]);
-    return (color == WHITE) ? (sq < A2) : (sq > H7);
+    U64 queens = bitboards[color == WHITE ? Q : q];
+    if (!queens)
+        return 0; // no queen (traded/captured), and avoids ctz(0) which is undefined
+
+    U64 backRank = (color == WHITE) ? 0xFFULL : (0xFFULL << 56);
+    if (queens & backRank)
+        return 0; // queen still home, not developed
+
+    // minor pieces still on their starting squares (b1/g1 knights, c1/f1 bishops)
+    U64 homeMinors = (color == WHITE)
+                         ? ((bitboards[N] & ((1ULL << B1) | (1ULL << G1))) | (bitboards[B] & ((1ULL << C1) | (1ULL << F1))))
+                         : ((bitboards[n] & ((1ULL << B8) | (1ULL << G8))) | (bitboards[b] & ((1ULL << C8) | (1ULL << F8))));
+
+    return PopCount(homeMinors) >= 2;
 }
 
 // king safety structure
