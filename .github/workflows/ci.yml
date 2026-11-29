@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    strategy:
+      matrix:
+        compiler: [gcc, clang]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build engine
+        run: make CC=${{ matrix.compiler }}
+
+      - name: Perft + hash/undo integrity tests
+        run: make test CC=${{ matrix.compiler }}
+
+      - name: Engine responds to UCI
+        run: |
+          out=$(printf 'uci\nisready\nposition startpos moves e2e4 e7e5\ngo depth 5\nquit\n' | timeout 60 ./viaje_engine)
+          echo "$out"
+          echo "$out" | grep -q '^uciok'
+          echo "$out" | grep -q '^readyok'
+          echo "$out" | grep -qE '^bestmove [a-h][1-8][a-h][1-8]'
