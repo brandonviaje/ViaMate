@@ -13,6 +13,8 @@ int castlePerm;
 unsigned char castle;
 int halfmove;
 int fullmove;
+U64 history[MAX_GAME_PLY];
+int histPly;
 
 void UpdateBitboards()
 {
@@ -44,6 +46,7 @@ void ResetBoardState()
     halfmove = 0;
     fullmove = 0;
     positionKey = 0;
+    histPly = 0;
 
     // Initialize bitboards for each chess piece
     for (int i = 0; i < 12; i++)
@@ -236,6 +239,7 @@ void MakeMove(Move *move)
     move->prevCastle = castle;
     move->prevEnpassant = enpassant;
     move->prevHalfMove = halfmove;
+    history[histPly++] = positionKey; // remember position before this move
 
     HashSide();             // flip side in hash
     HashCastle();           // remove old castling rights
@@ -542,6 +546,7 @@ void UndoMove(Move *move)
 
     // restore half and full moves
     halfmove = move->prevHalfMove;
+    histPly--;
     if (side == BLACK) // we just undid Black's move
         fullmove--;
 }
