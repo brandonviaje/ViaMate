@@ -17,8 +17,11 @@ It serves both as a learning exercise in low-level systems programming and as a 
   - En passant
   - Promotions
   - Check and pin validation
+- **Magic bitboards** for sliding-piece attacks
 - **Alpha–beta search with iterative deepening**
-- **Search optimizations** including move ordering, quiescence search, and transposition tables
+- **Search optimizations** including quiescence search, a Zobrist-hashed transposition table, and move ordering (TT move, MVV-LVA, killer moves)
+- **Draw detection** for threefold repetition and the fifty-move rule
+- **UCI protocol** support (`Hash`, `Move Overhead`, mate-distance reporting)
 - **Deployed as a Lichess bot**, handling asynchronous I/O, time controls, and live game states
 
 ---
@@ -32,7 +35,26 @@ The engine is live on **Lichess** as an automated bot:
 
 > This deployment validates engine correctness under real competitive conditions.
 
-Planning to add a NNUE for evaluation
+---
+
+## Testing
+
+Every change is checked for correctness, and every change that affects play is checked for strength.
+
+- **`make test`**: perft node counts on 6 standard positions, plus a hash/make-undo integrity check at every node (incremental Zobrist key vs. recomputed, and full board-state restoration after `UndoMove`)
+- **CI**: GitHub Actions builds with GCC and Clang and runs the test suite on every push
+- **SPRT**: `scripts/sprt.sh <new> <old>` plays the two versions against each other with [fastchess](https://github.com/Disservin/fastchess) until the result is statistically significant
+
+```bash
+make test                       # correctness
+scripts/sprt.sh . HEAD          # strength: uncommitted changes vs. last commit
+```
+
+---
+
+## Roadmap
+- Search: PVS, null-move pruning, late move reductions, history heuristic
+- **NNUE evaluation** trained on self-play data, replacing the hand-crafted eval
 
 ---
 
@@ -55,8 +77,8 @@ Follow the steps below to build and run the engine locally.
 
 1. **Clone the repository**
 ```bash
-git clone https://github.com/brandonviaje/ChessEngine.git
-cd ChessEngine/src
+git clone https://github.com/brandonviaje/ViaMate.git
+cd ViaMate
 ```
 
 2. **Build the Engine**
@@ -66,7 +88,14 @@ make
 
 3. **Run the Engine**
 ```bash
-./viaje_Engine
+./viaje_engine
+```
+
+The engine speaks UCI, so it can be loaded into any chess GUI (Cute Chess, Arena, BanksiaGUI).
+
+4. **Run the tests**
+```bash
+make test
 ```
 
 **VS my bot [here](https://lichess.org/@/ViajeBot):** 
