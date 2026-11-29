@@ -302,16 +302,23 @@ int Quiescence(int alpha, int beta, int ply)
 
     info.nodes++;
 
-    // stand-pat: assume we don't have to capture back if we are already winning
-    int score = Evaluate();
+    // search every evasion
+    int inCheck = IsKingInCheck(side);
 
-    if (score >= beta)
-        return beta;
-    if (score > alpha)
-        alpha = score;
+    if (!inCheck)
+    {
+        // assume u don't have to capture back if already winning
+        int score = Evaluate();
+
+        if (score >= beta)
+            return beta;
+        if (score > alpha)
+            alpha = score;
+    }
 
     MoveList list;
     GenerateLegalMoves(&list);
+    int legalMoves = 0;
 
     for (int i = 0; i < list.count; i++)
     {
@@ -319,8 +326,8 @@ int Quiescence(int alpha, int beta, int ply)
         PickNextMove(&list, i, (Move){0}, (Move){0}, 0);
         Move m = list.moves[i];
 
-        // ignore quiet moves, only check captures and promotions
-        if (m.captured == -1 && m.flags != FLAG_PROMOTION)
+        // ignore quiet moves, only check captures and promotions (unless escaping check)
+        if (!inCheck && m.captured == -1 && m.flags != FLAG_PROMOTION)
             continue;
 
         MakeMove(&list.moves[i]);
@@ -331,6 +338,7 @@ int Quiescence(int alpha, int beta, int ply)
             continue;
         }
 
+        legalMoves++;
         int tempScore = -Quiescence(-beta, -alpha, ply + 1);
 
         UndoMove(&list.moves[i]);
@@ -343,6 +351,11 @@ int Quiescence(int alpha, int beta, int ply)
         if (tempScore > alpha)
             alpha = tempScore;
     }
+
+    // in check with no legal move: checkmate
+    if (inCheck && legalMoves == 0)
+        return -MATE + ply;
+
     return alpha;
 }
 
