@@ -5,8 +5,8 @@ TranspositionTable TTable;
 void InitTT(int mbSize)
 {
     // raw byte calculation
-    int bytes = mbSize * 1024 * 1024;
-    int requestedEntries = bytes / sizeof(TTEntry);
+    size_t bytes = (size_t)mbSize * 1024 * 1024;
+    size_t requestedEntries = bytes / sizeof(TTEntry);
 
     // align to nearest power of 2. makes indexing cheaper/safer
     TTable.numEntries = 1;
@@ -17,8 +17,7 @@ void InitTT(int mbSize)
 
     TTable.numEntries >>= 1; // overshot, step back
 
-    if (TTable.entries != NULL)
-        free(TTable.entries);
+    free(TTable.entries); // free(NULL) is a no-op
 
     TTable.entries = (TTEntry *)malloc(TTable.numEntries * sizeof(TTEntry));
 
@@ -60,7 +59,7 @@ static int ScoreFromTT(int score, int ply)
 int ReadTT(U64 positionKey, int *move, int *score, int alpha, int beta, int depth, int ply)
 {
     // map key to index
-    int index = positionKey & (TTable.numEntries - 1);
+    size_t index = positionKey & (TTable.numEntries - 1);
 
     // collision check
     if (TTable.entries[index].hashKey == positionKey)
@@ -93,7 +92,7 @@ int ReadTT(U64 positionKey, int *move, int *score, int alpha, int beta, int dept
 // store entry
 void WriteTT(U64 positionKey, int move, int score, int depth, int flag, int ply)
 {
-    int index = positionKey & (TTable.numEntries - 1);
+    size_t index = positionKey & (TTable.numEntries - 1);
 
     if (TTable.entries[index].hashKey == positionKey && TTable.entries[index].depth > depth)
     {

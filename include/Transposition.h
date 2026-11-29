@@ -19,7 +19,7 @@ typedef struct
 typedef struct
 {
     TTEntry *entries;
-    int numEntries;
+    size_t numEntries;
 } TranspositionTable;
 
 extern TranspositionTable TTable;

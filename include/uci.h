@@ -9,6 +9,7 @@
 
 void ParseGo(char *line);
 void ParsePosition(char *lineIn);
+void ParseSetOption(char *line);
 int ParseMove(char *char_ptr, int side);
 void UciLoop();
 

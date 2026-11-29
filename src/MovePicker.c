@@ -27,8 +27,7 @@ int ScoreMove(Move m, Move k1, Move k2, int ttMove)
     // if this move is trans Table recommended, search it first
     if (ttMove != 0)
     {
-        int packed = m.from | (m.to << 6);
-        if (packed == ttMove)
+        if (PackMove(m) == ttMove)
             return 30000;
     }
 

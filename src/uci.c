@@ -2,6 +2,10 @@
 
 extern int side;
 
+// UCI options
+int moveOverhead = 10; // ms reserved per move for GUI/network lag (Lichess needs this)
+int hashMb = 64;
+
 // handle go command
 void ParseGo(char *line)
 {
@@ -11,10 +15,12 @@ void ParseGo(char *line)
     int inc = 0;
     char *ptr = NULL;
 
+    int infinite = 0;
+
     // check if we should search forever until told to stop
     if ((ptr = strstr(line, "infinite")))
     {
-        time = 99999999;
+        infinite = 1;
     }
 
     // check if we have a specific depth target
@@ -56,9 +62,7 @@ void ParseGo(char *line)
 
     if (moveTime != -1)
     {
-        timeToSpend = moveTime;
-        if (timeToSpend > 10)
-            timeToSpend -= 10; // safety buffer so we don't flag fall
+        timeToSpend = moveTime - moveOverhead; // safety buffer so we don't flag
     }
     else if (time != -1)
     {
@@ -68,11 +72,22 @@ void ParseGo(char *line)
         // cap it so we don't think for too long in the opening
         if (timeToSpend > 10000)
             timeToSpend = 10000;
+
+        // never plan to use more than what's actually left on the clock
+        if (timeToSpend > time - moveOverhead)
+            timeToSpend = time - moveOverhead;
+    }
+    else if (depth != -1 || infinite)
+    {
+        timeToSpend = 1000000000; // "go depth N" / "go infinite": no time limit
     }
     else
     {
-        timeToSpend = 1000; // default to 1 second if we have no clue
+        timeToSpend = 1000; // plain "go": default to 1 second
     }
+
+    if (timeToSpend < 1)
+        timeToSpend = 1;
 
     // if depth isn't set, just go deep enough
     if (depth == -1)
@@ -140,6 +155,33 @@ void ParsePosition(char *lineIn)
     UpdateBitboards();
 }
 
+// handle "setoption name <Name> value <Value>"
+void ParseSetOption(char *line)
+{
+    char *ptr;
+
+    if ((ptr = strstr(line, "name Hash value ")))
+    {
+        int mb = atoi(ptr + 16);
+        if (mb < 1)
+            mb = 1;
+        if (mb > 4096)
+            mb = 4096;
+        hashMb = mb;
+        InitTT(hashMb);
+    }
+    else if ((ptr = strstr(line, "name Move Overhead value ")))
+    {
+        int ms = atoi(ptr + 25);
+        if (ms < 0)
+            ms = 0;
+        if (ms > 5000)
+            ms = 5000;
+        moveOverhead = ms;
+    }
+    // other options are accepted and ignored (see the "uci" reply)
+}
+
 // convert string into an engine move
 int ParseMove(char *char_ptr, int side)
 {
@@ -193,7 +235,7 @@ void UciLoop()
 
         // wait for input
         if (!fgets(line, INPUT_BUFFER, stdin))
-            continue;
+            break; // EOF: the GUI closed our stdin, so exit instead of spinning at 100% CPU
 
         if (line[0] == '\n')
             continue;
@@ -210,7 +252,12 @@ void UciLoop()
         }
         else if (strncmp(line, "ucinewgame", 10) == 0)
         {
+            ClearTT(); // results from the last game are stale (and could be from a different opponent/time control)
             ParsePosition("position startpos\n");
+        }
+        else if (strncmp(line, "setoption", 9) == 0)
+        {
+            ParseSetOption(line);
         }
         else if (strncmp(line, "go", 2) == 0)
         {
@@ -229,10 +276,9 @@ void UciLoop()
             printf("id name Viaje 1.0\n");
             printf("id author Brandon Viaje\n");
             printf("option name Move Overhead type spin default 10 min 0 max 5000\n");
-            printf("option name Threads type spin default 1 min 1 max 512\n");
-            printf("option name Hash type spin default 16 min 1 max 32768\n");
-            printf("option name SyzygyPath type string default <empty>\n");
-            printf("option name UCI_ShowWDL type check default false\n");
+            printf("option name Hash type spin default 64 min 1 max 4096\n");
+            // not implemented yet, advertised (and ignored) so existing lichess-bot configs keep working
+            printf("option name Threads type spin default 1 min 1 max 1\n");
             printf("uciok\n");
         }
         else if (strncmp(line, "printboard", 3) == 0)

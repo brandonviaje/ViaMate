@@ -133,8 +133,7 @@ int AlphaBeta(int alpha, int beta, int depth, int ply)
             }
 
             // save to transp table (lower bound)
-            int packed = m.from | (m.to << 6);
-            WriteTT(positionKey, packed, beta, depth, TT_FLAG_BETA, ply);
+            WriteTT(positionKey, PackMove(m), beta, depth, TT_FLAG_BETA, ply);
 
             return beta;
         }
@@ -157,7 +156,7 @@ int AlphaBeta(int alpha, int beta, int depth, int ply)
     }
 
     // save result to transp table
-    int packedBest = bestMove.from | (bestMove.to << 6);
+    int packedBest = PackMove(bestMove);
 
     if (alpha > alphaOrig)
     {
@@ -169,6 +168,17 @@ int AlphaBeta(int alpha, int beta, int depth, int ply)
     }
 
     return alpha;
+}
+
+// UCI score: "cp X" normally, "mate N" (N in moves, negative = getting mated) for mate scores
+void PrintScore(int score)
+{
+    if (score > MATE_BOUND)
+        printf("score mate %d", (MATE - score + 1) / 2);
+    else if (score < -MATE_BOUND)
+        printf("score mate %d", -(MATE + score) / 2);
+    else
+        printf("score cp %d", score);
 }
 
 // handle search process, start at depth 1 and goes deeper until time runs out
@@ -199,7 +209,7 @@ void SearchPosition(int maxDepth, int timeAllocatedMs)
         int prevBestPacked = 0;
         if (currentDepth > 1)
         {
-            prevBestPacked = bestMove.from | (bestMove.to << 6);
+            prevBestPacked = PackMove(bestMove);
         }
 
         for (int i = 0; i < list.count; i++)
@@ -242,8 +252,9 @@ void SearchPosition(int maxDepth, int timeAllocatedMs)
         if (timeSpent == 0)
             timeSpent = 1;
 
-        printf("info depth %d score cp %d nodes %ld time %ld nps %ld pv",
-               currentDepth, bestScore, info.nodes, timeSpent, (info.nodes * 1000) / timeSpent);
+        printf("info depth %d ", currentDepth);
+        PrintScore(bestScore);
+        printf(" nodes %ld time %ld nps %ld pv", info.nodes, timeSpent, (info.nodes * 1000) / timeSpent);
 
         // print the best move found so far
         char f1 = 'a' + (bestMove.from % 8);

@@ -26,6 +26,7 @@ void CheckTime();
 void ClearSearch();
 int IsRepetition();
 int AlphaBeta(int alpha, int beta, int depth, int ply);
+void PrintScore(int score);
 void SearchPosition(int maxDepth, int timeAllocatedMs);
 int Quiescence(int alpha, int beta, int ply);
 char GetPromotionChar(int promotedPiece);
