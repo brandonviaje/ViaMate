@@ -86,6 +86,8 @@ echo "games: $PGN"
 echo "log:   $LOG"
 echo
 
+# run from sprt/ so fastchess's state file (config.json) stays out of the repo
+cd "$OUT"
 "$FASTCHESS" \
     -engine cmd="$OUT/engines/$NEW_NAME" name="$NEW_NAME" \
     -engine cmd="$OUT/engines/$OLD_NAME" name="$OLD_NAME" \
