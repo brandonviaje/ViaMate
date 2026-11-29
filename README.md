@@ -1,4 +1,4 @@
-# ♟️ Chess Engine
+# ViaMate
 
 A high-performance chess engine written in **C**, built completely from scratch with a focus on **efficient board representation**, **legal move generation**, and **modern search techniques**.  
 The engine is deployed as an autonomous bot on **Lichess**, playing real-time games via their API.
