@@ -45,8 +45,20 @@ $(BUILD_DIR)/%.o: %.c | $(BUILD_DIR)
 $(BUILD_DIR):
 	@mkdir -p $(BUILD_DIR)
 
+# Test executable: every engine object except Main.o, plus the test runner's own main()
+TEST_TARGET = run_tests
+TEST_OBJS = $(filter-out $(BUILD_DIR)/$(SRC_DIR)/Main.o,$(OBJS)) $(BUILD_DIR)/$(TEST_DIR)/TestPerft.o
+
+$(TEST_TARGET): $(TEST_OBJS)
+	@$(CC) $(CFLAGS) $(TEST_OBJS) -o $(TEST_TARGET) -lm
+
+test: $(TEST_TARGET)
+	./$(TEST_TARGET)
+
 clean:
-	@rm -rf $(BUILD_DIR) $(TARGET)
+	@rm -rf $(BUILD_DIR) $(TARGET) $(TEST_TARGET)
 
 run: $(TARGET)
 	./$(TARGET)
+
+.PHONY: all clean run test

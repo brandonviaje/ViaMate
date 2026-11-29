@@ -4,3 +4,4 @@ build/
 __pycache__/
 chessData.csv
 training_data/
+run_tests
