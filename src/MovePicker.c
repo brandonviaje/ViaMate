@@ -78,3 +78,37 @@ void PickNextMove(MoveList *list, int moveNum, Move k1, Move k2, int ttMove)
         list->moves[bestIndex] = temp;
     }
 }
+
+// score all moves once, scores[i] belongs to list->moves[i]
+void ScoreMoves(MoveList *list, int *scores, Move k1, Move k2, int ttMove)
+{
+    for (int i = 0; i < list->count; i++)
+        scores[i] = ScoreMove(list->moves[i], k1, k2, ttMove);
+}
+
+// selection step: bring the best remaining move to moveNum, keeping scores in sync
+void PickNextScoredMove(MoveList *list, int *scores, int moveNum)
+{
+    int bestScore = -1;
+    int bestIndex = moveNum;
+
+    for (int i = moveNum; i < list->count; i++)
+    {
+        if (scores[i] > bestScore)
+        {
+            bestScore = scores[i];
+            bestIndex = i;
+        }
+    }
+
+    if (bestIndex != moveNum)
+    {
+        Move tempMove = list->moves[moveNum];
+        list->moves[moveNum] = list->moves[bestIndex];
+        list->moves[bestIndex] = tempMove;
+
+        int tempScore = scores[moveNum];
+        scores[moveNum] = scores[bestIndex];
+        scores[bestIndex] = tempScore;
+    }
+}

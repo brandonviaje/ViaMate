@@ -95,11 +95,14 @@ int AlphaBeta(int alpha, int beta, int depth, int ply)
     Move k1 = killerMoves[ply][0];
     Move k2 = killerMoves[ply][1];
 
+    int scores[MAX_MOVES];
+    ScoreMoves(&list, scores, k1, k2, ttMovePacked);
+
     // loop through all moves
     for (int i = 0; i < list.count; i++)
     {
         // pick best-looking move next
-        PickNextMove(&list, i, k1, k2, ttMovePacked);
+        PickNextScoredMove(&list, scores, i);
 
         Move m = list.moves[i];
 
@@ -212,10 +215,13 @@ void SearchPosition(int maxDepth, int timeAllocatedMs)
             prevBestPacked = PackMove(bestMove);
         }
 
+        // use the previous best move to search first
+        int scores[MAX_MOVES];
+        ScoreMoves(&list, scores, (Move){0}, (Move){0}, prevBestPacked);
+
         for (int i = 0; i < list.count; i++)
         {
-            // use the previous best move to search first
-            PickNextMove(&list, i, (Move){0}, (Move){0}, prevBestPacked);
+            PickNextScoredMove(&list, scores, i);
 
             MakeMove(&list.moves[i]);
 
