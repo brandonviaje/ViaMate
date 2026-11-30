@@ -118,8 +118,20 @@ int AlphaBeta(int alpha, int beta, int depth, int ply)
 
         legalMoves++;
 
-        // flip perspective and reduce depth
-        score = -AlphaBeta(-beta, -alpha, depth - 1, ply + 1);
+        // principal variation search: assume the first move (best by ordering) is best,
+        // and just *prove* the others are worse with a cheap null window (alpha, alpha+1)
+        if (legalMoves == 1)
+        {
+            score = -AlphaBeta(-beta, -alpha, depth - 1, ply + 1);
+        }
+        else
+        {
+            score = -AlphaBeta(-alpha - 1, -alpha, depth - 1, ply + 1);
+
+            // it beat alpha after all: re-search with the full window to get its real score
+            if (score > alpha && score < beta)
+                score = -AlphaBeta(-beta, -alpha, depth - 1, ply + 1);
+        }
 
         UndoMove(&list.moves[i]);
 
@@ -232,8 +244,18 @@ void SearchPosition(int maxDepth, int timeAllocatedMs)
                 continue;
             }
 
-            // start the recursive search
-            int score = -AlphaBeta(-beta, -alpha, currentDepth - 1, 1);
+            // start the recursive search (PVS: full window for the first legal move, null window after)
+            int score;
+            if (depthBestScore == -INF)
+            {
+                score = -AlphaBeta(-beta, -alpha, currentDepth - 1, 1);
+            }
+            else
+            {
+                score = -AlphaBeta(-alpha - 1, -alpha, currentDepth - 1, 1);
+                if (score > alpha && score < beta)
+                    score = -AlphaBeta(-beta, -alpha, currentDepth - 1, 1);
+            }
 
             UndoMove(&list.moves[i]);
 
