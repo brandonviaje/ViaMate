@@ -99,6 +99,12 @@ void WriteTT(U64 positionKey, int move, int score, int depth, int flag, int ply)
         return; 
     }
 
+    // a fail-low node has no best move (move == 0). don't let it erase the move an
+    // earlier search stored for this same position: that move is still our best
+    // ordering guess, and PVS's null-window searches fail low constantly
+    if (move == 0 && TTable.entries[index].hashKey == positionKey)
+        move = TTable.entries[index].move;
+
     // replace scheme
     TTable.entries[index].hashKey = positionKey;
     TTable.entries[index].score = ScoreToTT(score, ply);
