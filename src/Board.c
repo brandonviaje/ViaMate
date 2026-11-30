@@ -551,6 +551,35 @@ void UndoMove(Move *move)
         fullmove--;
 }
 
+// pass the turn without moving: flip side, clear en passant
+void MakeNullMove(NullMoveUndo *undo)
+{
+    undo->positionKey = positionKey;
+    undo->enpassant = enpassant;
+    undo->halfmove = halfmove;
+
+    history[histPly++] = positionKey;
+
+    if (enpassant != -1)
+        HashEnPassant(); // remove the en passant square from the hash
+    enpassant = -1;
+
+    // a null move isn't a real move: don't let repetition detection look back through it
+    halfmove = 0;
+
+    side ^= 1;
+    HashSide();
+}
+
+void UndoNullMove(NullMoveUndo *undo)
+{
+    side ^= 1;
+    enpassant = undo->enpassant;
+    halfmove = undo->halfmove;
+    positionKey = undo->positionKey;
+    histPly--;
+}
+
 // Move a piece from one square to another
 void MovePiece(int piece, U64 fromMask, U64 toMask)
 {

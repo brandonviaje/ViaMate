@@ -49,8 +49,16 @@ int IsRepetition()
     return 0;
 }
 
+// does <color> have any piece besides pawns and king? (null move is unsafe without one: zugzwang)
+int HasNonPawnMaterial(int color)
+{
+    if (color == WHITE)
+        return (bitboards[N] | bitboards[B] | bitboards[R] | bitboards[Q]) != 0;
+    return (bitboards[n] | bitboards[b] | bitboards[r] | bitboards[q]) != 0;
+}
+
 // alpha beta search algorithm
-int AlphaBeta(int alpha, int beta, int depth, int ply)
+int AlphaBeta(int alpha, int beta, int depth, int ply, int doNull)
 {
     // if we go too deep, just stop and evaluate
     if (ply >= MAX_PLY)
@@ -79,10 +87,33 @@ int AlphaBeta(int alpha, int beta, int depth, int ply)
     }
 
     // if we hit depth 0, run quiescence search
-    if (depth == 0)
+    if (depth <= 0)
         return Quiescence(alpha, beta, ply);
 
     info.nodes++;
+
+    int inCheck = IsKingInCheck(side);
+    int pvNode = (beta - alpha) > 1; // null-window nodes (from PVS) are not PV nodes
+
+    // null move pruning: if we're so far ahead that even passing the turn keeps us >= beta,
+    // a real move will too, so cut off with a much shallower search.
+    // not when in check (passing would be illegal), not in pawn endgames (zugzwang),
+    // and never twice in a row.
+    if (doNull && !inCheck && !pvNode && depth >= 3 && HasNonPawnMaterial(side) && Evaluate() >= beta)
+    {
+        int R = 3 + depth / 6; // reduction
+
+        NullMoveUndo undo;
+        MakeNullMove(&undo);
+        int nullScore = -AlphaBeta(-beta, -beta + 1, depth - 1 - R, ply + 1, 0);
+        UndoNullMove(&undo);
+
+        if (info.stopped)
+            return 0;
+
+        if (nullScore >= beta)
+            return beta; // fail-hard; also avoids returning an unproven mate score
+    }
 
     // pseudo-legal moves: legality is checked after MakeMove below
     MoveList list;
@@ -122,15 +153,15 @@ int AlphaBeta(int alpha, int beta, int depth, int ply)
         // and just *prove* the others are worse with a cheap null window (alpha, alpha+1)
         if (legalMoves == 1)
         {
-            score = -AlphaBeta(-beta, -alpha, depth - 1, ply + 1);
+            score = -AlphaBeta(-beta, -alpha, depth - 1, ply + 1, 1);
         }
         else
         {
-            score = -AlphaBeta(-alpha - 1, -alpha, depth - 1, ply + 1);
+            score = -AlphaBeta(-alpha - 1, -alpha, depth - 1, ply + 1, 1);
 
             // it beat alpha after all: re-search with the full window to get its real score
             if (score > alpha && score < beta)
-                score = -AlphaBeta(-beta, -alpha, depth - 1, ply + 1);
+                score = -AlphaBeta(-beta, -alpha, depth - 1, ply + 1, 1);
         }
 
         UndoMove(&list.moves[i]);
@@ -165,7 +196,7 @@ int AlphaBeta(int alpha, int beta, int depth, int ply)
     // checkmate or stalemate
     if (legalMoves == 0)
     {
-        if (IsKingInCheck(side))
+        if (inCheck)
             return -MATE + ply; // checkmate
         else
             return 0; // stalemate
@@ -248,13 +279,13 @@ void SearchPosition(int maxDepth, int timeAllocatedMs)
             int score;
             if (depthBestScore == -INF)
             {
-                score = -AlphaBeta(-beta, -alpha, currentDepth - 1, 1);
+                score = -AlphaBeta(-beta, -alpha, currentDepth - 1, 1, 1);
             }
             else
             {
-                score = -AlphaBeta(-alpha - 1, -alpha, currentDepth - 1, 1);
+                score = -AlphaBeta(-alpha - 1, -alpha, currentDepth - 1, 1, 1);
                 if (score > alpha && score < beta)
-                    score = -AlphaBeta(-beta, -alpha, currentDepth - 1, 1);
+                    score = -AlphaBeta(-beta, -alpha, currentDepth - 1, 1, 1);
             }
 
             UndoMove(&list.moves[i]);
