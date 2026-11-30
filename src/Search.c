@@ -84,8 +84,9 @@ int AlphaBeta(int alpha, int beta, int depth, int ply)
 
     info.nodes++;
 
+    // pseudo-legal moves: legality is checked after MakeMove below
     MoveList list;
-    GenerateLegalMoves(&list);
+    GenerateMoves(&list);
 
     int legalMoves = 0;
     int alphaOrig = alpha;
@@ -203,7 +204,7 @@ void SearchPosition(int maxDepth, int timeAllocatedMs)
         int beta = INF;
 
         MoveList list;
-        GenerateLegalMoves(&list);
+        GenerateMoves(&list); // pseudo-legal, illegal moves are skipped after MakeMove
 
         Move depthBestMove = {0};
         int depthBestScore = -INF;
@@ -317,7 +318,7 @@ int Quiescence(int alpha, int beta, int ply)
     }
 
     MoveList list;
-    GenerateLegalMoves(&list);
+    GenerateMoves(&list); // pseudo-legal, illegal moves are skipped after MakeMove
     int legalMoves = 0;
 
     // no killer moves or TT move needed here
