@@ -9,6 +9,8 @@ const int mvv_lva[6][6] = {
     {101, 201, 301, 401, 501, 601},
     {100, 200, 300, 400, 500, 600}};
 
+int searchHistory[12][64];
+
 // normalize piece indices for table lookup
 int GetPieceIndex(int piece)
 {
@@ -49,8 +51,8 @@ int ScoreMove(Move m, Move k1, Move k2, int ttMove)
     if (SameMove(m, k2))
         return 7000;
 
-    // quiet moves
-    return 0;
+    // quiet moves: ordered by how often they caused cutoffs elsewhere in the search
+    return searchHistory[m.piece][m.to];
 }
 
 // score all moves once, scores[i] belongs to list->moves[i]

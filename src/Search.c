@@ -38,6 +38,7 @@ void ClearSearch()
     info.stopped = 0;
     info.startTime = GetTimeMs();
     memset(killerMoves, 0, sizeof(killerMoves));
+    memset(searchHistory, 0, sizeof(searchHistory));
 }
 
 // single repeat is scored as a draw inside the search (standard practice)
@@ -64,6 +65,20 @@ void InitLMR()
     for (int d = 1; d < MAX_PLY; d++)
         for (int m = 1; m < MAX_MOVES; m++)
             lmrTable[d][m] = (int)(0.75 + log(d) * log(m) / 2.25);
+}
+
+// reward a quiet move that caused a cutoff; deeper cutoffs are worth more.
+// when any entry gets too big, halve the whole table so old information fades
+void UpdateHistory(Move m, int depth)
+{
+    searchHistory[m.piece][m.to] += depth * depth;
+
+    if (searchHistory[m.piece][m.to] > HISTORY_MAX)
+    {
+        for (int pc = 0; pc < 12; pc++)
+            for (int sq = 0; sq < 64; sq++)
+                searchHistory[pc][sq] /= 2;
+    }
 }
 
 // does <color> have any piece besides pawns and king? (null move is unsafe without one: zugzwang)
@@ -211,11 +226,15 @@ int AlphaBeta(int alpha, int beta, int depth, int ply, int doNull)
         // if this move is too good, the opponent won't let us play it (beta cutoff)
         if (score >= beta)
         {
-            // if it wasn't a capture, remember it as a "killer" move
+            // if it wasn't a capture, remember it as a "killer" move and reward it in history
             if (m.captured == -1)
             {
-                killerMoves[ply][1] = killerMoves[ply][0];
-                killerMoves[ply][0] = m;
+                if (!SameMove(m, killerMoves[ply][0]))
+                {
+                    killerMoves[ply][1] = killerMoves[ply][0];
+                    killerMoves[ply][0] = m;
+                }
+                UpdateHistory(m, depth);
             }
 
             // save to transp table (lower bound)

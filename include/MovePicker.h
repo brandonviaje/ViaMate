@@ -11,6 +11,10 @@ static inline int PackMove(Move m)
     return m.from | (m.to << 6) | (promo << 12);
 }
 
+// history heuristic: how often a quiet move [piece][to-square] caused a beta cutoff
+#define HISTORY_MAX 6000 // stays below killer scores (7000/8000)
+extern int searchHistory[12][64];
+
 int GetPieceIndex(int piece);
 int SameMove(Move a, Move b);
 int ScoreMove(Move m, Move k1, Move k2, int ttMove);

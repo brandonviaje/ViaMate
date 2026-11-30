@@ -27,6 +27,7 @@ void ClearSearch();
 int IsRepetition();
 int HasNonPawnMaterial(int color);
 void InitLMR();
+void UpdateHistory(Move m, int depth);
 int AlphaBeta(int alpha, int beta, int depth, int ply, int doNull);
 void PrintScore(int score);
 void SearchPosition(int maxDepth, int timeAllocatedMs);
