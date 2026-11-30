@@ -19,6 +19,9 @@ static const PerftCase cases[] = {
     {"position 4", "r3k2r/Pppp1ppp/1b3nbN/nP6/BBP1P3/q4N2/Pp1P2PP/R2Q1RK1 w kq - 0 1", 4, 422333ULL},
     {"position 5", "rnbq1k1r/pp1Pbppp/2p5/8/2B5/8/PPP1NnPP/RNBQK2R w KQ - 1 8", 4, 2103487ULL},
     {"position 6", "r4rk1/1pp1qppp/p1np1n2/2b1p1B1/2B1P1b1/P1NP1N2/1PP1QPPP/R4RK1 w - - 0 10", 4, 3894594ULL},
+    // castling through a square attacked by the enemy *king* is illegal (counts from python-chess)
+    {"no O-O by K w", "8/8/8/8/8/8/6k1/4K2R w K - 0 1", 4, 2219ULL},
+    {"no O-O by K b", "4k2r/6K1/8/8/8/8/8/8 b k - 0 1", 4, 2219ULL},
 };
 
 // ---------------------------------------------------------------------------
@@ -214,7 +217,7 @@ int main(void)
         if (!ok)
             failures++;
 
-        printf("[%s] %-11s hash+undo depth %d: %llu nodes checked %lldms\n",
+        printf("[%s] %-13s hash+undo depth %d: %llu nodes checked %lldms\n",
                ok ? "PASS" : "FAIL", cases[i].name, depth, nodes, elapsed);
     }
 
@@ -231,7 +234,7 @@ int main(void)
         if (!ok)
             failures++;
 
-        printf("[%s] %-11s depth %d: %llu (expected %llu) %lldms\n",
+        printf("[%s] %-13s depth %d: %llu (expected %llu) %lldms\n",
                ok ? "PASS" : "FAIL", cases[i].name, cases[i].depth,
                nodes, cases[i].expected, elapsed);
     }

@@ -292,30 +292,13 @@ void AddMove(MoveList *list, Move m)
 
 int IsSquareAttacked(int sq, int bySide)
 {
-    if (bySide == WHITE)
-    {
+    // a pawn of <bySide> attacks sq iff it stands where a pawn of the *other* colour on sq would attack
+    if (pawnAttacks[bySide ^ 1][sq] & bitboards[bySide == WHITE ? P : p])
+        return 1;
 
-        U64 attackers = 0;                 // Squares from which a white pawn could attack current square
-        if ((sq & 0xF) != 0)               // not on file a
-            attackers |= 1ULL << (sq - 9); // white pawn attacks from left diagonal
-        if ((sq & 0xF) != 7)               // not on file h
-            attackers |= 1ULL << (sq - 7); // white pawn attacks from right diagonal
-
-        if (attackers & bitboards[P])
-            return 1;
-    }
-    else
-    {
-
-        U64 attackers = 0;                 // squares from where a black pawn could attack current square
-        if ((sq & 0xF) != 0)               // not on file a
-            attackers |= 1ULL << (sq + 7); // black pawn attacks from left diagonal
-        if ((sq & 0xF) != 7)               // not on file h
-            attackers |= 1ULL << (sq + 9); // black pawn attacks from right diagonal
-
-        if (attackers & bitboards[p])
-            return 1;
-    }
+    // the enemy king also controls the squares around it (e.g. can't castle next to it)
+    if (kingAttacks[sq] & bitboards[bySide == WHITE ? K : k])
+        return 1;
 
     if (knightAttacks[sq] & bitboards[bySide == WHITE ? N : n])
         return 1;
@@ -367,6 +350,10 @@ int IsKingInCheck(int checkSide)
         return 1;
 
     if (knightAttacks[kingSq] & bitboards[enemySide == WHITE ? N : n])
+        return 1;
+
+    // kings next to each other: illegal, so a move that does this must be rejected
+    if (kingAttacks[kingSq] & bitboards[enemySide == WHITE ? K : k])
         return 1;
 
     if (GetRookAttacks(kingSq, occupied) & (bitboards[enemySide == WHITE ? R : r] | bitboards[enemySide == WHITE ? Q : q]))
