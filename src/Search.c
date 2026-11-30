@@ -127,6 +127,10 @@ int AlphaBeta(int alpha, int beta, int depth, int ply, int doNull)
     int inCheck = IsKingInCheck(side);
     int pvNode = (beta - alpha) > 1; // null-window nodes (from PVS) are not PV nodes
 
+    // check extension: positions in check are forcing and often tactical, so search one ply deeper
+    if (inCheck)
+        depth++;
+
     // null move pruning: if we're so far ahead that even passing the turn keeps us >= beta,
     // a real move will too, so cut off with a much shallower search.
     // not when in check (passing would be illegal), not in pawn endgames (zugzwang),
