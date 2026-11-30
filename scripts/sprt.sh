@@ -4,13 +4,15 @@
 # Usage:
 #   scripts/sprt.sh <new-ref> <old-ref> [tc]
 #
-#   <new-ref>, <old-ref>  any git ref (commit hash, branch, HEAD~1, ...)
-#                         or "." for the current working tree (uncommitted changes)
+#   <new-ref>, <old-ref>  any git ref (commit hash, branch, HEAD~1, ...),
+#                         "." for the current working tree (uncommitted changes),
+#                         or a path to an already-built engine binary (e.g. sprt/engines/pvs)
 #   [tc]                  time control, default 10+0.1 (10s + 0.1s increment)
 #
 # Examples:
 #   scripts/sprt.sh . HEAD            # test uncommitted changes against last commit
 #   scripts/sprt.sh HEAD HEAD~1       # test the last commit
+#   scripts/sprt.sh sprt/engines/pvs sprt/engines/pseudo   # compare two saved builds
 #
 # Result:
 #   H1 accepted -> <new> is stronger (gain of at least ELO0, likely around ELO1): keep it
@@ -48,6 +50,12 @@ mkdir -p "$OUT/engines"
 build() {
     local ref="$1" name="$2"
 
+    if [ -f "$ref" ] && [ -x "$ref" ]; then
+        echo "using prebuilt binary $ref -> $name"
+        [ "$(realpath "$ref")" = "$(realpath -m "$OUT/engines/$name")" ] || cp "$ref" "$OUT/engines/$name"
+        return
+    fi
+
     if [ "$ref" = "." ]; then
         echo "building working tree -> $name"
         make -C "$REPO" -s >/dev/null
@@ -68,7 +76,9 @@ build() {
 }
 
 label() {
-    if [ "$1" = "." ]; then echo "worktree"; else git -C "$REPO" rev-parse --short "$1"; fi
+    if [ -f "$1" ] && [ -x "$1" ]; then basename "$1"
+    elif [ "$1" = "." ]; then echo "worktree"
+    else git -C "$REPO" rev-parse --short "$1"; fi
 }
 
 NEW_NAME="new-$(label "$NEW_REF")"
