@@ -27,6 +27,13 @@ void CheckTime()
 
 void ClearSearch()
 {
+    static int lmrReady = 0;
+    if (!lmrReady)
+    {
+        InitLMR();
+        lmrReady = 1;
+    }
+
     info.nodes = 0;
     info.stopped = 0;
     info.startTime = GetTimeMs();
@@ -47,6 +54,16 @@ int IsRepetition()
             return 1;
     }
     return 0;
+}
+
+// late move reduction table: reduction grows with depth and with how late the move comes
+int lmrTable[MAX_PLY][MAX_MOVES];
+
+void InitLMR()
+{
+    for (int d = 1; d < MAX_PLY; d++)
+        for (int m = 1; m < MAX_MOVES; m++)
+            lmrTable[d][m] = (int)(0.75 + log(d) * log(m) / 2.25);
 }
 
 // does <color> have any piece besides pawns and king? (null move is unsafe without one: zugzwang)
@@ -157,7 +174,29 @@ int AlphaBeta(int alpha, int beta, int depth, int ply, int doNull)
         }
         else
         {
-            score = -AlphaBeta(-alpha - 1, -alpha, depth - 1, ply + 1, 1);
+            // late move reductions: quiet moves late in the ordering are probably bad,
+            // so search them shallower first and only search full depth if they surprise us
+            int reduction = 0;
+            int quiet = (m.captured == -1 && m.flags != FLAG_PROMOTION);
+            int givesCheck = IsKingInCheck(side); // side to move is now the opponent
+
+            if (depth >= 3 && legalMoves > 3 && quiet && !inCheck && !givesCheck &&
+                !SameMove(m, k1) && !SameMove(m, k2))
+            {
+                reduction = lmrTable[depth < MAX_PLY ? depth : MAX_PLY - 1][legalMoves < MAX_MOVES ? legalMoves : MAX_MOVES - 1];
+                if (pvNode)
+                    reduction--; // be more careful along the principal variation
+                if (reduction > depth - 2)
+                    reduction = depth - 2; // always leave at least depth 1
+                if (reduction < 0)
+                    reduction = 0;
+            }
+
+            score = -AlphaBeta(-alpha - 1, -alpha, depth - 1 - reduction, ply + 1, 1);
+
+            // reduced search beat alpha: verify at full depth (still null window)
+            if (reduction > 0 && score > alpha)
+                score = -AlphaBeta(-alpha - 1, -alpha, depth - 1, ply + 1, 1);
 
             // it beat alpha after all: re-search with the full window to get its real score
             if (score > alpha && score < beta)
