@@ -332,8 +332,7 @@ int IsSquareAttacked(int sq, int bySide)
 // Reset Move List and Move Count
 void ResetMoveList(MoveList *list)
 {
-    memset(list->moves, 0, sizeof(list->moves)); // clear out moves
-    list->count = 0;                             // reset count
+    list->count = 0; // moves past count are never read, so no need to clear them
 }
 
 void GenerateMovesInternal(U64 Pawn, U64 Knight, U64 Bishop, U64 Rook, U64 Queen, U64 King, U64 ownPieces, U64 enemyPieces, int side, MoveList *list)

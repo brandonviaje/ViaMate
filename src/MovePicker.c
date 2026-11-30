@@ -53,32 +53,6 @@ int ScoreMove(Move m, Move k1, Move k2, int ttMove)
     return 0;
 }
 
-// pick next best move to try, based on scoring
-void PickNextMove(MoveList *list, int moveNum, Move k1, Move k2, int ttMove)
-{
-    int bestScore = -1;
-    int bestIndex = moveNum;
-
-    for (int i = moveNum; i < list->count; i++)
-    {
-        int score = ScoreMove(list->moves[i], k1, k2, ttMove);
-
-        if (score > bestScore)
-        {
-            bestScore = score;
-            bestIndex = i;
-        }
-    }
-
-    // swap the best move up, so next search tries it first
-    if (bestIndex != moveNum)
-    {
-        Move temp = list->moves[moveNum];
-        list->moves[moveNum] = list->moves[bestIndex];
-        list->moves[bestIndex] = temp;
-    }
-}
-
 // score all moves once, scores[i] belongs to list->moves[i]
 void ScoreMoves(MoveList *list, int *scores, Move k1, Move k2, int ttMove)
 {
