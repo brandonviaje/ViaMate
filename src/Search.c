@@ -134,18 +134,12 @@ int AlphaBeta(int alpha, int beta, int depth, int ply, int doNull)
     // static eval of this node, used by the pruning below (meaningless when in check)
     int staticEval = inCheck ? -INF : Evaluate();
 
-    // reverse futility pruning: near the leaves, if we're already ahead of beta by more
-    // than any reasonable swing the remaining depth could produce, assume the opponent
-    // won't allow this position and cut off without searching.
-    // not in PV nodes (we need exact scores there) and not near mate scores.
+    // reverse futility pruning
     if (!pvNode && !inCheck && depth <= RFP_MAX_DEPTH && beta < MATE_BOUND &&
         staticEval - RFP_MARGIN * depth >= beta)
         return beta;
 
-    // null move pruning: if we're so far ahead that even passing the turn keeps us >= beta,
-    // a real move will too, so cut off with a much shallower search.
-    // not when in check (passing would be illegal), not in pawn endgames (zugzwang),
-    // and never twice in a row.
+    // null move pruning
     if (doNull && !inCheck && !pvNode && depth >= 3 && HasNonPawnMaterial(side) && staticEval >= beta)
     {
         int R = 3 + depth / 6; // reduction
@@ -196,16 +190,14 @@ int AlphaBeta(int alpha, int beta, int depth, int ply, int doNull)
 
         legalMoves++;
 
-        // principal variation search: assume the first move (best by ordering) is best,
-        // and just *prove* the others are worse with a cheap null window (alpha, alpha+1)
+        // principal variation search: assume the first move (best by ordering) is best, prove others are worse with a cheap null window (alpha, alpha+1)
         if (legalMoves == 1)
         {
             score = -AlphaBeta(-beta, -alpha, depth - 1, ply + 1, 1);
         }
         else
         {
-            // late move reductions: quiet moves late in the ordering are probably bad,
-            // so search them shallower first and only search full depth if they surprise us
+            // late move reductions: quiet moves late in the ordering are probably bad, search them shallower
             int reduction = 0;
             int quiet = (m.captured == -1 && m.flags != FLAG_PROMOTION);
             int givesCheck = IsKingInCheck(side); // side to move is now the opponent
@@ -303,7 +295,6 @@ void PrintScore(int score)
 
 // search every root move at <depth> inside the window (alpha, beta).
 // returns the best score and writes the best move to *outMove.
-// a score <= alpha (fail low) or >= beta (fail high) is only a bound, not the real score.
 static int SearchRoot(int depth, int alpha, int beta, int prevBestPacked, Move *outMove)
 {
     MoveList list;
@@ -381,9 +372,7 @@ void SearchPosition(int maxDepth, int timeAllocatedMs)
 
         int prevBestPacked = (currentDepth > 1) ? PackMove(bestMove) : 0;
 
-        // aspiration windows: the score rarely moves much between iterations, so search
-        // a narrow window around the last score (narrow windows cut off far more).
-        // if the real score falls outside it, widen that side and search again.
+        // aspiration windows: the score rarely moves much between iterations, search a narrow window around the last score 
         int window = ASP_WINDOW;
         int alpha = -INF;
         int beta = INF;
