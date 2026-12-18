@@ -11,6 +11,96 @@ const int mvv_lva[6][6] = {
 
 int searchHistory[12][64];
 
+// piece values for SEE only (king is "infinite": capturing it ends the exchange)
+static const int seeValue[6] = {100, 320, 330, 500, 900, 20000};
+
+// every piece of either colour attacking <sq>, given occupancy <occ> (sliders see through removed pieces)
+static U64 AttackersTo(int sq, U64 occ)
+{
+    U64 bishopsQueens = bitboards[B] | bitboards[b] | bitboards[Q] | bitboards[q];
+    U64 rooksQueens = bitboards[R] | bitboards[r] | bitboards[Q] | bitboards[q];
+
+    return (pawnAttacks[BLACK][sq] & bitboards[P]) // white pawns attack sq from where a black pawn on sq would attack
+         | (pawnAttacks[WHITE][sq] & bitboards[p])
+         | (knightAttacks[sq] & (bitboards[N] | bitboards[n]))
+         | (kingAttacks[sq] & (bitboards[K] | bitboards[k]))
+         | (GetBishopAttacks(sq, occ) & bishopsQueens)
+         | (GetRookAttacks(sq, occ) & rooksQueens);
+}
+
+// threshold version of SEE (swap algorithm): instead of computing the exact exchange
+// value, keep a running balance and stop as soon as the side to recapture can't change
+// the verdict. res flips every capture: 1 = the original mover is winning the exchange.
+int SEE(Move m, int threshold)
+{
+    // castling and promotions: not worth modelling, treat as good
+    if (m.flags == FLAG_PROMOTION || m.flags == FLAG_CASTLE_KINGSIDE || m.flags == FLAG_CASTLE_QUEENSIDE)
+        return 1;
+
+    int to = m.to;
+
+    // what we win straight away, minus what we need
+    int swap = (m.captured == -1 ? 0 : seeValue[m.captured % 6]) - threshold;
+    if (swap < 0)
+        return 0; // even if nobody recaptures, it's not enough
+
+    // now assume our piece gets taken back
+    swap = seeValue[m.piece % 6] - swap;
+    if (swap <= 0)
+        return 1; // even losing our piece leaves us at/above the threshold
+
+    // the moving piece leaves its square; an en passant victim isn't on <to>, remove it too
+    U64 occ = occupied ^ (1ULL << m.from);
+    if (m.flags == FLAG_ENPASSANT)
+        occ ^= 1ULL << (m.to + (m.piece == P ? -8 : 8));
+
+    U64 bishopsQueens = bitboards[B] | bitboards[b] | bitboards[Q] | bitboards[q];
+    U64 rooksQueens = bitboards[R] | bitboards[r] | bitboards[Q] | bitboards[q];
+
+    U64 attackers = AttackersTo(to, occ) & occ;
+    int stm = (m.piece < 6) ? WHITE : BLACK;
+    int res = 1;
+
+    while (1)
+    {
+        stm ^= 1;
+        attackers &= occ; // drop pieces that have already been used up
+
+        U64 stmAttackers = attackers & (stm == WHITE ? whitePieces : blackPieces);
+        if (!stmAttackers)
+            break; // side to recapture has nothing left: current verdict stands
+
+        res ^= 1;
+
+        // least valuable attacker
+        int pt;
+        U64 bb = 0;
+        for (pt = 0; pt < 6; pt++)
+        {
+            bb = stmAttackers & bitboards[stm == WHITE ? pt : pt + 6];
+            if (bb)
+                break;
+        }
+
+        // the king may only recapture if the other side has no attacker left
+        if (pt == 5)
+            return (attackers & ~stmAttackers) ? res ^ 1 : res;
+
+        swap = seeValue[pt] - swap;
+        if (swap < res)
+            break;
+
+        // remove that attacker; sliders behind it (x-rays) now see the square
+        occ ^= bb & -bb;
+        if (pt == 0 || pt == 2 || pt == 4) // pawn, bishop, queen uncover diagonals
+            attackers |= GetBishopAttacks(to, occ) & bishopsQueens;
+        if (pt == 3 || pt == 4) // rook, queen uncover files/ranks
+            attackers |= GetRookAttacks(to, occ) & rooksQueens;
+    }
+
+    return res;
+}
+
 // normalize piece indices for table lookup
 int GetPieceIndex(int piece)
 {

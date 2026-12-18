@@ -191,6 +191,75 @@ static int VerifyTree(int depth, int ply, U64 *nodes)
     return 1;
 }
 
+// ---------------------------------------------------------------------------
+// SEE (static exchange evaluation). Each case: a capture, and the exact material
+// result of playing out all recaptures (values: P100 N320 B330 R500 Q900).
+// SEE(m, t) must say yes for t == result and no for t == result + 1.
+// ---------------------------------------------------------------------------
+
+typedef struct
+{
+    const char *name;
+    const char *fen;
+    const char *move; // e.g. "e2e5"
+    int result;
+} SeeCase;
+
+static const SeeCase seeCases[] = {
+    {"free pawn", "1k1r4/1pp4p/p7/4p3/8/P5P1/1PP4P/2K1R3 w - - 0 1", "e1e5", 100},
+    {"PxP, PxP", "4k3/8/3p4/4p3/3P4/8/8/4K3 w - - 0 1", "d4e5", 0},
+    {"QxP, PxQ", "4k3/8/3p4/4p3/8/8/8/4QK2 w - - 0 1", "e1e5", -800},
+    {"x-ray rooks", "4r1k1/8/8/4p3/8/8/4R3/4RK2 w - - 0 1", "e2e5", 100},
+    {"K recaptures", "8/8/3k4/4p3/8/8/4R3/4K3 w - - 0 1", "e2e5", -400},
+    {"K can't", "8/8/3k4/4p3/8/8/4R3/4R1K1 w - - 0 1", "e2e5", 100},
+    {"en passant", "4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1", "e5d6", 100},
+    {"ep, PxP", "4k3/4p3/8/3pP3/8/8/8/4K3 w - d6 0 1", "e5d6", 0},
+    {"NxP, NxN", "1k1r3q/1ppn3p/p4b2/4p3/8/P2N2P1/1PP1R1BP/2K1Q3 w - - 0 1", "d3e5", -220},
+};
+
+static int FindMove(const char *uci, Move *out)
+{
+    int from = (uci[0] - 'a') + (uci[1] - '1') * 8;
+    int to = (uci[2] - 'a') + (uci[3] - '1') * 8;
+
+    MoveList list;
+    GenerateLegalMoves(&list);
+    for (int i = 0; i < list.count; i++)
+    {
+        if (list.moves[i].from == from && list.moves[i].to == to)
+        {
+            *out = list.moves[i];
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static int RunSeeTests(void)
+{
+    int failures = 0;
+    int numSee = sizeof(seeCases) / sizeof(seeCases[0]);
+
+    for (int i = 0; i < numSee; i++)
+    {
+        ParseFEN((char *)seeCases[i].fen);
+
+        Move m;
+        int ok = FindMove(seeCases[i].move, &m);
+        int atResult = ok && SEE(m, seeCases[i].result);
+        int aboveResult = ok && SEE(m, seeCases[i].result + 1);
+        ok = ok && atResult && !aboveResult;
+
+        if (!ok)
+            failures++;
+
+        printf("[%s] SEE %-13s %s = %d%s\n", ok ? "PASS" : "FAIL", seeCases[i].name,
+               seeCases[i].move, seeCases[i].result,
+               ok ? "" : (atResult ? " (said it wins more)" : " (said it wins less)"));
+    }
+    return failures;
+}
+
 int main(void)
 {
     InitAttacks();
@@ -239,7 +308,10 @@ int main(void)
                nodes, cases[i].expected, elapsed);
     }
 
-    int total = numCases * 2;
+    printf("\n");
+    failures += RunSeeTests();
+
+    int total = numCases * 2 + (int)(sizeof(seeCases) / sizeof(seeCases[0]));
     printf("\n%d/%d passed\n", total - failures, total);
 
     // non-zero exit code makes `make test` (and CI) fail

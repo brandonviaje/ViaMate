@@ -1,6 +1,7 @@
 #ifndef MOVEPICKER_H
 #define MOVEPICKER_H
 
+#include "Attack.h"
 #include "Board.h"
 #include "MyTypes.h"
 
@@ -14,6 +15,10 @@ static inline int PackMove(Move m)
 // history heuristic: how often a quiet move [piece][to-square] caused a beta cutoff
 #define HISTORY_MAX 6000 // stays below killer scores (7000/8000)
 extern int searchHistory[12][64];
+
+// static exchange evaluation: does playing <m> win at least <threshold> centipawns
+// once every recapture on the target square is played out (cheapest attacker first)?
+int SEE(Move m, int threshold);
 
 int GetPieceIndex(int piece);
 int SameMove(Move a, Move b);

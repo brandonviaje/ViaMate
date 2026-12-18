@@ -515,6 +515,10 @@ int Quiescence(int alpha, int beta, int ply)
         if (!inCheck && m.captured == -1 && m.flags != FLAG_PROMOTION)
             continue;
 
+        // skip captures that lose material once all recaptures are played out (e.g. QxP defended by a pawn)
+        if (!inCheck && !SEE(m, 0))
+            continue;
+
         MakeMove(&list.moves[i]);
 
         if (IsKingInCheck(side ^ 1))
