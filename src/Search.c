@@ -301,6 +301,69 @@ void PrintScore(int score)
         printf("score cp %d", score);
 }
 
+// search every root move at <depth> inside the window (alpha, beta).
+// returns the best score and writes the best move to *outMove.
+// a score <= alpha (fail low) or >= beta (fail high) is only a bound, not the real score.
+static int SearchRoot(int depth, int alpha, int beta, int prevBestPacked, Move *outMove)
+{
+    MoveList list;
+    GenerateMoves(&list); // pseudo-legal, illegal moves are skipped after MakeMove
+
+    Move bestMove = {0};
+    int bestScore = -INF;
+
+    // search the previous iteration's best move first
+    int scores[MAX_MOVES];
+    ScoreMoves(&list, scores, (Move){0}, (Move){0}, prevBestPacked);
+
+    for (int i = 0; i < list.count; i++)
+    {
+        PickNextScoredMove(&list, scores, i);
+
+        MakeMove(&list.moves[i]);
+
+        if (IsKingInCheck(side ^ 1))
+        {
+            UndoMove(&list.moves[i]);
+            continue;
+        }
+
+        // PVS: full window for the first legal move, null window after
+        int score;
+        if (bestScore == -INF)
+        {
+            score = -AlphaBeta(-beta, -alpha, depth - 1, 1, 1);
+        }
+        else
+        {
+            score = -AlphaBeta(-alpha - 1, -alpha, depth - 1, 1, 1);
+            if (score > alpha && score < beta)
+                score = -AlphaBeta(-beta, -alpha, depth - 1, 1, 1);
+        }
+
+        UndoMove(&list.moves[i]);
+
+        if (info.stopped)
+            break;
+
+        if (score > bestScore)
+        {
+            bestScore = score;
+            bestMove = list.moves[i];
+        }
+
+        if (score > alpha)
+            alpha = score;
+
+        // fail high: the caller will widen the window and search again
+        if (score >= beta)
+            break;
+    }
+
+    *outMove = bestMove;
+    return bestScore;
+}
+
 // handle search process, start at depth 1 and goes deeper until time runs out
 void SearchPosition(int maxDepth, int timeAllocatedMs)
 {
@@ -316,61 +379,53 @@ void SearchPosition(int maxDepth, int timeAllocatedMs)
         if (GetTimeMs() >= info.stopTime)
             break;
 
+        int prevBestPacked = (currentDepth > 1) ? PackMove(bestMove) : 0;
+
+        // aspiration windows: the score rarely moves much between iterations, so search
+        // a narrow window around the last score (narrow windows cut off far more).
+        // if the real score falls outside it, widen that side and search again.
+        int window = ASP_WINDOW;
         int alpha = -INF;
         int beta = INF;
-
-        MoveList list;
-        GenerateMoves(&list); // pseudo-legal, illegal moves are skipped after MakeMove
-
-        Move depthBestMove = {0};
-        int depthBestScore = -INF;
-
-        // check if we found a best move in the previous depth
-        int prevBestPacked = 0;
-        if (currentDepth > 1)
+        if (currentDepth >= ASP_MIN_DEPTH && bestScore > -MATE_BOUND && bestScore < MATE_BOUND)
         {
-            prevBestPacked = PackMove(bestMove);
+            alpha = bestScore - window;
+            beta = bestScore + window;
         }
 
-        // use the previous best move to search first
-        int scores[MAX_MOVES];
-        ScoreMoves(&list, scores, (Move){0}, (Move){0}, prevBestPacked);
+        Move depthBestMove = {0};
+        int depthBestScore;
 
-        for (int i = 0; i < list.count; i++)
+        while (1)
         {
-            PickNextScoredMove(&list, scores, i);
-
-            MakeMove(&list.moves[i]);
-
-            if (IsKingInCheck(side ^ 1))
-            {
-                UndoMove(&list.moves[i]);
-                continue;
-            }
-
-            // start the recursive search (PVS: full window for the first legal move, null window after)
-            int score;
-            if (depthBestScore == -INF)
-            {
-                score = -AlphaBeta(-beta, -alpha, currentDepth - 1, 1, 1);
-            }
-            else
-            {
-                score = -AlphaBeta(-alpha - 1, -alpha, currentDepth - 1, 1, 1);
-                if (score > alpha && score < beta)
-                    score = -AlphaBeta(-beta, -alpha, currentDepth - 1, 1, 1);
-            }
-
-            UndoMove(&list.moves[i]);
+            depthBestScore = SearchRoot(currentDepth, alpha, beta, prevBestPacked, &depthBestMove);
 
             if (info.stopped)
                 break;
 
-            if (score > depthBestScore)
+            window *= 2;
+
+            if (depthBestScore <= alpha && alpha > -INF)
             {
-                depthBestScore = score;
-                depthBestMove = list.moves[i];
-                alpha = score;
+                // fail low: the position is worse than we thought, lower alpha
+                alpha = (depthBestScore - window > -INF) ? depthBestScore - window : -INF;
+            }
+            else if (depthBestScore >= beta && beta < INF)
+            {
+                // fail high: better than we thought, raise beta, and try this move first
+                beta = (depthBestScore + window < INF) ? depthBestScore + window : INF;
+                prevBestPacked = PackMove(depthBestMove);
+            }
+            else
+            {
+                break; // score is inside the window: exact
+            }
+
+            // after a few misses just open the window fully
+            if (window > ASP_MAX_WINDOW)
+            {
+                alpha = -INF;
+                beta = INF;
             }
         }
 

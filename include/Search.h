@@ -24,6 +24,12 @@ typedef struct
 #define RFP_MAX_DEPTH 6
 #define RFP_MARGIN 80
 
+// aspiration windows: first iteration that uses one, starting half-width, and the
+// width after which we give up and search the full window (centipawns)
+#define ASP_MIN_DEPTH 4
+#define ASP_WINDOW 25
+#define ASP_MAX_WINDOW 500
+
 extern S_SEARCHINFO info;
 long long GetTimeMs();
 void CheckTime();
