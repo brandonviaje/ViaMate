@@ -131,11 +131,22 @@ int AlphaBeta(int alpha, int beta, int depth, int ply, int doNull)
     if (inCheck)
         depth++;
 
+    // static eval of this node, used by the pruning below (meaningless when in check)
+    int staticEval = inCheck ? -INF : Evaluate();
+
+    // reverse futility pruning: near the leaves, if we're already ahead of beta by more
+    // than any reasonable swing the remaining depth could produce, assume the opponent
+    // won't allow this position and cut off without searching.
+    // not in PV nodes (we need exact scores there) and not near mate scores.
+    if (!pvNode && !inCheck && depth <= RFP_MAX_DEPTH && beta < MATE_BOUND &&
+        staticEval - RFP_MARGIN * depth >= beta)
+        return beta;
+
     // null move pruning: if we're so far ahead that even passing the turn keeps us >= beta,
     // a real move will too, so cut off with a much shallower search.
     // not when in check (passing would be illegal), not in pawn endgames (zugzwang),
     // and never twice in a row.
-    if (doNull && !inCheck && !pvNode && depth >= 3 && HasNonPawnMaterial(side) && Evaluate() >= beta)
+    if (doNull && !inCheck && !pvNode && depth >= 3 && HasNonPawnMaterial(side) && staticEval >= beta)
     {
         int R = 3 + depth / 6; // reduction
 

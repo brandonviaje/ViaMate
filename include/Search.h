@@ -20,6 +20,10 @@ typedef struct
     int stopped;
 } S_SEARCHINFO;
 
+// reverse futility pruning: max remaining depth, and eval margin per ply of depth (centipawns)
+#define RFP_MAX_DEPTH 6
+#define RFP_MARGIN 80
+
 extern S_SEARCHINFO info;
 long long GetTimeMs();
 void CheckTime();
